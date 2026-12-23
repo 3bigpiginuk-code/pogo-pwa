@@ -1,1 +1,158 @@
-
+{
+  "normal": {
+    "fighting": 1.6,
+    "ghost": 0.390625
+  },
+  "fire": {
+    "fire": 0.625,
+    "water": 1.6,
+    "grass": 0.625,
+    "ice": 0.625,
+    "ground": 1.6,
+    "bug": 0.625,
+    "rock": 1.6,
+    "steel": 0.625,
+    "fairy": 0.625
+  },
+  "water": {
+    "fire": 0.625,
+    "water": 0.625,
+    "electric": 1.6,
+    "grass": 1.6,
+    "ice": 0.625,
+    "steel": 0.625
+  },
+  "electric": {
+    "electric": 0.625,
+    "ground": 1.6,
+    "flying": 0.625,
+    "steel": 0.625
+  },
+  "grass": {
+    "fire": 1.6,
+    "water": 0.625,
+    "electric": 0.625,
+    "grass": 0.625,
+    "ice": 1.6,
+    "poison": 1.6,
+    "ground": 0.625,
+    "flying": 1.6,
+    "bug": 1.6
+  },
+  "ice": {
+    "fire": 1.6,
+    "ice": 0.625,
+    "fighting": 1.6,
+    "rock": 1.6,
+    "steel": 1.6
+  },
+  "fighting": {
+    "flying": 1.6,
+    "psychic": 1.6,
+    "bug": 0.625,
+    "rock": 0.625,
+    "dark": 0.625,
+    "fairy": 1.6
+  },
+  "poison": {
+    "grass": 0.625,
+    "fighting": 0.625,
+    "poison": 0.625,
+    "ground": 1.6,
+    "psychic": 1.6,
+    "bug": 0.625,
+    "fairy": 0.625
+  },
+  "ground": {
+    "water": 1.6,
+    "electric": 0.390625,
+    "grass": 1.6,
+    "ice": 1.6,
+    "poison": 0.625,
+    "rock": 0.625
+  },
+  "flying": {
+    "electric": 1.6,
+    "grass": 0.625,
+    "ice": 1.6,
+    "fighting": 0.625,
+    "ground": 0.390625,
+    "bug": 0.625,
+    "rock": 1.6
+  },
+  "psychic": {
+    "fighting": 0.625,
+    "psychic": 0.625,
+    "bug": 1.6,
+    "ghost": 1.6,
+    "dark": 1.6
+  },
+  "bug": {
+    "fire": 1.6,
+    "grass": 0.625,
+    "fighting": 0.625,
+    "ground": 0.625,
+    "flying": 1.6,
+    "rock": 1.6
+  },
+  "rock": {
+    "normal": 0.625,
+    "fire": 0.625,
+    "water": 1.6,
+    "grass": 1.6,
+    "fighting": 1.6,
+    "poison": 0.625,
+    "ground": 1.6,
+    "flying": 0.625,
+    "steel": 1.6
+  },
+  "ghost": {
+    "normal": 0.390625,
+    "fighting": 0.390625,
+    "poison": 0.625,
+    "bug": 0.625,
+    "ghost": 1.6,
+    "dark": 1.6
+  },
+  "dragon": {
+    "fire": 0.625,
+    "water": 0.625,
+    "electric": 0.625,
+    "grass": 0.625,
+    "ice": 1.6,
+    "dragon": 1.6,
+    "fairy": 1.6
+  },
+  "dark": {
+    "fighting": 1.6,
+    "psychic": 0.390625,
+    "bug": 1.6,
+    "ghost": 0.625,
+    "dark": 0.625,
+    "fairy": 1.6
+  },
+  "steel": {
+    "normal": 0.625,
+    "fire": 1.6,
+    "grass": 0.625,
+    "ice": 0.625,
+    "fighting": 1.6,
+    "poison": 0.390625,
+    "ground": 1.6,
+    "flying": 0.625,
+    "psychic": 0.625,
+    "bug": 0.625,
+    "rock": 0.625,
+    "dragon": 0.625,
+    "steel": 0.625,
+    "fairy": 0.625
+  },
+  "fairy": {
+    "fighting": 0.625,
+    "poison": 1.6,
+    "bug": 0.625,
+    "dragon": 0.390625,
+    "dark": 0.625,
+    "steel": 1.6
+  }
+}
