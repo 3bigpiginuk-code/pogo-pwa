@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import {
   TrendingUp,
   Zap,
@@ -10,7 +10,7 @@ import {
 } from 'lucide-vue-next'
 import stardustTable from '../data/stardust.json'
 
-// 可選：接收來自 App.vue / IvCalculator 傳入的目標寶可夢資訊
+// 接收來自 App.vue / IvCalculator 傳入的目標寶可夢等級
 const props = defineProps({
   initialLevel: {
     type: Number,
@@ -92,6 +92,19 @@ const currentLevel = ref(props.initialLevel)
 const targetLevel = ref(props.initialTarget)
 const variant = ref('normal') // 'normal' | 'shadow' | 'lucky' | 'purified'
 const searchQuery = ref('')
+
+// 監聽來自 IvCalculator 傳入的新等級（配合 App.vue 的 KeepAlive 即時更新滑桿）
+watch(
+  () => props.initialLevel,
+  (newLv) => {
+    if (typeof newLv === 'number' && newLv >= 1 && newLv <= 50) {
+      currentLevel.value = newLv
+      if (targetLevel.value <= newLv) {
+        targetLevel.value = Math.min(50, Math.max(40, newLv))
+      }
+    }
+  }
+)
 
 // 折扣倍率
 const VARIANT_OPTIONS = [
