@@ -1,0 +1,460 @@
+<script setup>
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import {
+  Calendar,
+  Clock,
+  Copy,
+  Check,
+  Swords,
+  Sparkles,
+  Plus,
+  Trash2,
+  X
+} from 'lucide-vue-next'
+
+const STORAGE_KEY = 'pogo-pwa-custom-events-v1'
+
+// 預設範例活動與團戰輪替（玩家可自行新增，或後續串接 API 覆蓋）
+const DEFAULT_EVENTS = [
+  {
+    id: 'evt-comm-day',
+    title: '社群日（範例活動）',
+    category: 'event',
+    startTime: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+    endTime: new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString(),
+    bonuses: ['捕捉星塵 3 倍', '糖果加倍', '進化取得限定招式'],
+    searchString: '異色,4*,3*&年齡0',
+    note: '活動結束後 5 小時內進化可取得社群日招式。'
+  },
+  {
+    id: 'evt-raid-5star',
+    title: '傳說團戰輪替（範例）',
+    category: 'raid',
+    startTime: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    endTime: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+    bonuses: ['5 星團戰頭目', '有機會遇見異色', '週三 18:00 團體戰約會'],
+    searchString: '傳說的寶可夢&年齡0-7',
+    note: '可搭配「屬性相剋」分頁查詢雙剋打手。'
+  },
+  {
+    id: 'evt-spotlight',
+    title: '聚焦時刻（範例）',
+    category: 'event',
+    startTime: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+    endTime: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000).toISOString(),
+    bonuses: ['指定寶可夢大量出現', '傳送糖果 2 倍'],
+    searchString: '0*,1*,2*&!異色&!傳說的寶可夢&!亮晶晶&!4*',
+    note: '適合在聚焦時刻一次清理背包換取雙倍糖果。'
+  }
+]
+
+// 常用一鍵複製搜尋字串
+const QUICK_SEARCH_STRINGS = [
+  {
+    id: 'clean-trash',
+    label: '清理背包（安全刪除）',
+    desc: '0~2星且排除異色/神獸/暗影/亮晶晶/4*',
+    query: '0*,1*,2*&!異色&!傳說的寶可夢&!幻之寶可夢&!究極異獸&!暗影&!亮晶晶&!4*'
+  },
+  {
+    id: 'pvp-candidates',
+    label: 'PvP 潛力篩選',
+    desc: '低攻擊、高防禦與體力（超級/高級聯盟）',
+    query: '0-1攻擊&3-4防禦&3-4HP'
+  },
+  {
+    id: 'perfect-shiny',
+    label: '4* 與異色',
+    desc: '快速檢視高價值寶可夢',
+    query: '4*,異色'
+  },
+  {
+    id: 'lucky-trade',
+    label: '今日捕捉 / 可交換',
+    desc: '適合跟朋友互換拼亮晶晶或 XL 糖果',
+    query: '年齡0&!異色&!傳說的寶可夢&!4*'
+  }
+]
+
+const nowMs = ref(Date.now())
+let timerId = null
+
+const activeFilter = ref('all') // 'all' | 'live' | 'upcoming' | 'raid'
+const copiedId = ref(null)
+const showAddForm = ref(false)
+const customEvents = ref([])
+
+// 新增活動表單
+const newEvent = ref({
+  title: '',
+  category: 'event',
+  startTime: '',
+  endTime: '',
+  searchString: '',
+  note: ''
+})
+
+// 自動偵測手機本地時區
+const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+const timeFormatter = new Intl.DateTimeFormat('zh-Hant', {
+  month: '2-digit',
+  day: '2-digit',
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
+})
+
+function loadCustomEvents() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) {
+      customEvents.value = JSON.parse(raw)
+    }
+  } catch {
+    customEvents.value = []
+  }
+}
+
+function saveCustomEvents() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(customEvents.value))
+  } catch {
+    // 忽略儲存限制錯誤
+  }
+}
+
+const allEvents = computed(() => {
+  return [...customEvents.value, ...DEFAULT_EVENTS].map((evt) => {
+    const startMs = new Date(evt.startTime).getTime()
+    const endMs = new Date(evt.endTime).getTime()
+    let status = 'upcoming'
+    if (nowMs.value >= startMs && nowMs.value < endMs) {
+      status = 'live'
+    } else if (nowMs.value >= endMs) {
+      status = 'ended'
+    }
+    return {
+      ...evt,
+      startMs,
+      endMs,
+      status
+    }
+  }).sort((a, b) => {
+    const order = { live: 0, upcoming: 1, ended: 2 }
+    if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status]
+    return a.startMs - b.startMs
+  })
+})
+
+const filteredEvents = computed(() => {
+  if (activeFilter.value === 'all') return allEvents.value
+  if (activeFilter.value === 'raid') return allEvents.value.filter((e) => e.category === 'raid')
+  return allEvents.value.filter((e) => e.status === activeFilter.value)
+})
+
+function formatDateRange(startMs, endMs) {
+  return `${timeFormatter.format(startMs)} – ${timeFormatter.format(endMs)}`
+}
+
+function formatCountdown(targetMs) {
+  const diff = Math.max(0, targetMs - nowMs.value)
+  const totalSec = Math.floor(diff / 1000)
+  const days = Math.floor(totalSec / 86400)
+  const hours = Math.floor((totalSec % 86400) / 3600)
+  const mins = Math.floor((totalSec % 3600) / 60)
+  const secs = totalSec % 60
+  if (days > 0) return `${days}天 ${hours}小時 ${mins}分`
+  if (hours > 0) return `${hours}小時 ${mins}分 ${secs}秒`
+  return `${mins}分 ${secs}秒`
+}
+
+async function copyText(id, text) {
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+  }
+  copiedId.value = id
+  setTimeout(() => {
+    if (copiedId.value === id) copiedId.value = null
+  }, 1800)
+}
+
+function submitCustomEvent() {
+  if (!newEvent.value.title.trim() || !newEvent.value.startTime || !newEvent.value.endTime) return
+  customEvents.value.unshift({
+    id: `custom-${Date.now()}`,
+    isCustom: true,
+    title: newEvent.value.title.trim(),
+    category: newEvent.value.category,
+    startTime: new Date(newEvent.value.startTime).toISOString(),
+    endTime: new Date(newEvent.value.endTime).toISOString(),
+    bonuses: [],
+    searchString: newEvent.value.searchString.trim(),
+    note: newEvent.value.note.trim()
+  })
+  saveCustomEvents()
+  newEvent.value = { title: '', category: 'event', startTime: '', endTime: '', searchString: '', note: '' }
+  showAddForm.value = false
+}
+
+function deleteCustomEvent(id) {
+  customEvents.value = customEvents.value.filter((e) => e.id !== id)
+  saveCustomEvents()
+}
+
+onMounted(() => {
+  loadCustomEvents()
+  timerId = setInterval(() => {
+    nowMs.value = Date.now()
+  }, 1000)
+})
+
+onBeforeUnmount(() => {
+  if (timerId) clearInterval(timerId)
+})
+</script>
+
+<template>
+  <div class="mx-auto max-w-2xl space-y-4 px-3 pb-24 pt-2">
+    <!-- 時區提示與新增按鈕 -->
+    <div class="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5">
+      <div class="flex items-center gap-2 text-xs text-slate-300">
+        <Clock class="h-4 w-4 text-emerald-400" />
+        <span>已自動轉換為本地時區：<strong class="text-white">{{ localTimeZone }}</strong></span>
+      </div>
+      <button
+        type="button"
+        @click="showAddForm = !showAddForm"
+        class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 transition active:scale-95 hover:bg-emerald-500/25"
+      >
+        <X v-if="showAddForm" class="h-3.5 w-3.5" />
+        <Plus v-else class="h-3.5 w-3.5" />
+        <span>{{ showAddForm ? '取消' : '新增活動' }}</span>
+      </button>
+    </div>
+
+    <!-- 新增自訂活動表單 -->
+    <form
+      v-if="showAddForm"
+      @submit.prevent="submitCustomEvent"
+      class="space-y-3 rounded-2xl border border-emerald-500/30 bg-slate-900 p-4"
+    >
+      <h3 class="text-sm font-bold text-white">新增自訂活動 / 團戰提醒</h3>
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <input
+          v-model="newEvent.title"
+          required
+          placeholder="活動名稱（例如：週末團體戰）"
+          class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+        />
+        <select
+          v-model="newEvent.category"
+          class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+        >
+          <option value="event">一般活動</option>
+          <option value="raid">團戰輪替</option>
+        </select>
+        <label class="space-y-1 text-[10px] text-slate-400">
+          開始時間
+          <input
+            v-model="newEvent.startTime"
+            type="datetime-local"
+            required
+            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+          />
+        </label>
+        <label class="space-y-1 text-[10px] text-slate-400">
+          結束時間
+          <input
+            v-model="newEvent.endTime"
+            type="datetime-local"
+            required
+            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+          />
+        </label>
+      </div>
+      <input
+        v-model="newEvent.searchString"
+        placeholder="專屬搜尋字串（選填，例如：異色,4*）"
+        class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+      />
+      <input
+        v-model="newEvent.note"
+        placeholder="備註（選填）"
+        class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+      />
+      <button
+        type="submit"
+        class="w-full rounded-xl bg-emerald-500 py-2 text-xs font-bold text-slate-950 transition active:scale-[0.99] hover:bg-emerald-400"
+      >
+        儲存至本地裝置
+      </button>
+    </form>
+
+    <!-- 篩選分頁 -->
+    <div class="grid grid-cols-4 gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/60 p-1">
+      <button
+        v-for="f in [
+          { key: 'all', label: '全部' },
+          { key: 'live', label: '進行中' },
+          { key: 'upcoming', label: '即將開始' },
+          { key: 'raid', label: '團戰' }
+        ]"
+        :key="f.key"
+        type="button"
+        @click="activeFilter = f.key"
+        :class="activeFilter === f.key
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+          : 'border-transparent text-slate-400 hover:text-slate-200'"
+        class="rounded-xl border py-1.5 text-xs font-bold transition"
+      >
+        {{ f.label }}
+      </button>
+    </div>
+
+    <!-- 活動列表 -->
+    <section class="space-y-3">
+      <div
+        v-if="filteredEvents.length === 0"
+        class="rounded-2xl border border-slate-800 bg-slate-900/50 py-8 text-center text-xs text-slate-400"
+      >
+        目前此分類沒有活動
+      </div>
+
+      <article
+        v-for="evt in filteredEvents"
+        :key="evt.id"
+        class="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 shadow-sm"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start gap-2">
+            <div
+              :class="evt.category === 'raid'
+                ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                : 'bg-sky-500/15 text-sky-400 border-sky-500/30'"
+              class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border"
+            >
+              <Swords v-if="evt.category === 'raid'" class="h-3.5 w-3.5" />
+              <Calendar v-else class="h-3.5 w-3.5" />
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white">{{ evt.title }}</h3>
+              <p class="mt-0.5 text-[11px] text-slate-400">
+                {{ formatDateRange(evt.startMs, evt.endMs) }}
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <span
+              v-if="evt.status === 'live'"
+              class="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
+            >
+              <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              剩 {{ formatCountdown(evt.endMs) }}
+            </span>
+            <span
+              v-else-if="evt.status === 'upcoming'"
+              class="inline-flex items-center rounded-full border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-300"
+            >
+              {{ formatCountdown(evt.startMs) }} 後
+            </span>
+            <span
+              v-else
+              class="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-400"
+            >
+              已結束
+            </span>
+
+            <button
+              v-if="evt.isCustom"
+              type="button"
+              @click="deleteCustomEvent(evt.id)"
+              class="rounded-lg p-1 text-slate-500 transition hover:bg-rose-500/15 hover:text-rose-400"
+              title="刪除此活動"
+            >
+              <Trash2 class="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div v-if="evt.bonuses && evt.bonuses.length" class="flex flex-wrap gap-1.5">
+          <span
+            v-for="b in evt.bonuses"
+            :key="b"
+            class="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-950/60 px-2 py-0.5 text-[10px] text-slate-300"
+          >
+            <Sparkles class="h-2.5 w-2.5 text-amber-400" />
+            {{ b }}
+          </span>
+        </div>
+
+        <p v-if="evt.note" class="text-[11px] leading-relaxed text-slate-400">
+          {{ evt.note }}
+        </p>
+
+        <!-- 活動專屬搜尋字串一鍵複製 -->
+        <div
+          v-if="evt.searchString"
+          class="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/80 px-2.5 py-2"
+        >
+          <code class="truncate text-[11px] text-sky-300">{{ evt.searchString }}</code>
+          <button
+            type="button"
+            @click="copyText(evt.id, evt.searchString)"
+            :class="copiedId === evt.id
+              ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300'
+              : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'"
+            class="inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-bold transition active:scale-95"
+          >
+            <Check v-if="copiedId === evt.id" class="h-3 w-3" />
+            <Copy v-else class="h-3 w-3" />
+            <span>{{ copiedId === evt.id ? '已複製' : '複製' }}</span>
+          </button>
+        </div>
+      </article>
+    </section>
+
+    <!-- 常用搜尋字串速查區 -->
+    <section class="space-y-2.5 pt-2">
+      <h2 class="px-1 text-xs font-bold tracking-wide text-slate-300">常用搜尋字串（一鍵複製）</h2>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div
+          v-for="item in QUICK_SEARCH_STRINGS"
+          :key="item.id"
+          class="flex flex-col justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/70 p-3"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-bold text-white">{{ item.label }}</h3>
+              <button
+                type="button"
+                @click="copyText(item.id, item.query)"
+                :class="copiedId === item.id
+                  ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300'
+                  : 'border-sky-500/35 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'"
+                class="inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold transition active:scale-95"
+              >
+                <Check v-if="copiedId === item.id" class="h-3 w-3" />
+                <Copy v-else class="h-3 w-3" />
+                <span>{{ copiedId === item.id ? '已複製' : '複製' }}</span>
+              </button>
+            </div>
+            <p class="mt-0.5 text-[10px] text-slate-400">{{ item.desc }}</p>
+          </div>
+          <code class="block truncate rounded-lg bg-slate-950 px-2 py-1 text-[10px] text-slate-300">
+            {{ item.query }}
+          </code>
+        </div>
+      </div>
+    </section>
+  </div>
+</template>
