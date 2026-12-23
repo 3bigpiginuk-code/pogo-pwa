@@ -22,8 +22,7 @@ import {
   Swords,
   Award,
   X,
-  RotateCcw,
-  TrendingUp
+  RotateCcw
 } from 'lucide-vue-next'
 import {
   LEAGUE_CAPS,
@@ -36,8 +35,6 @@ import {
   formatLevelKey
 } from '../utils/cpCalculator.js'
 import { getTypeMeta } from '../utils/typeLogic.js'
-
-const emit = defineEmits(['send-to-build'])
 
 // ==========================================
 // 本地離線預設資料庫（45 隻熱門團戰與 PvP 代表，種族值皆經遊戲常數核驗）
@@ -169,10 +166,6 @@ const QUICK_LEVELS = [15, 20, 25, 40, 50, 51]
 // ==========================================
 // 工具函式
 // ==========================================
-function goToBuild() {
-  emit('send-to-build', Number(level.value))
-}
-
 function showToast(msg) {
   toastMessage.value = msg
   if (toastTimer.value) clearTimeout(toastTimer.value)
@@ -872,15 +865,6 @@ onBeforeUnmount(() => {
             <div class="mt-0.5 font-mono text-xs font-bold text-slate-200">{{ realStats.cpm.toFixed(4) }}</div>
           </div>
         </div>
-
-        <button
-          type="button"
-          @click="goToBuild"
-          class="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-purple-500/40 bg-purple-500/15 py-2 text-xs font-bold text-purple-300 transition active:scale-95 hover:bg-purple-500/25"
-        >
-          <TrendingUp class="h-3.5 w-3.5" />
-          <span>帶入等級 Lv.{{ formatLevelKey(level) }} 到養成計算機</span>
-        </button>
       </div>
 
       <!-- IV 與等級滑桿操作卡 -->
