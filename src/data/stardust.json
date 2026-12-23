@@ -1,0 +1,492 @@
+{
+  "1": {
+    "stardust": 200,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "1.5": {
+    "stardust": 200,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "2": {
+    "stardust": 200,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "2.5": {
+    "stardust": 200,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "3": {
+    "stardust": 400,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "3.5": {
+    "stardust": 400,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "4": {
+    "stardust": 400,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "4.5": {
+    "stardust": 400,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "5": {
+    "stardust": 600,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "5.5": {
+    "stardust": 600,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "6": {
+    "stardust": 600,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "6.5": {
+    "stardust": 600,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "7": {
+    "stardust": 800,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "7.5": {
+    "stardust": 800,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "8": {
+    "stardust": 800,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "8.5": {
+    "stardust": 800,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "9": {
+    "stardust": 1000,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "9.5": {
+    "stardust": 1000,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "10": {
+    "stardust": 1000,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "10.5": {
+    "stardust": 1000,
+    "candy": 1,
+    "xlCandy": 0
+  },
+  "11": {
+    "stardust": 1300,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "11.5": {
+    "stardust": 1300,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "12": {
+    "stardust": 1300,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "12.5": {
+    "stardust": 1300,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "13": {
+    "stardust": 1600,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "13.5": {
+    "stardust": 1600,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "14": {
+    "stardust": 1600,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "14.5": {
+    "stardust": 1600,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "15": {
+    "stardust": 1900,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "15.5": {
+    "stardust": 1900,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "16": {
+    "stardust": 1900,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "16.5": {
+    "stardust": 1900,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "17": {
+    "stardust": 2200,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "17.5": {
+    "stardust": 2200,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "18": {
+    "stardust": 2200,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "18.5": {
+    "stardust": 2200,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "19": {
+    "stardust": 2500,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "19.5": {
+    "stardust": 2500,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "20": {
+    "stardust": 2500,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "20.5": {
+    "stardust": 2500,
+    "candy": 2,
+    "xlCandy": 0
+  },
+  "21": {
+    "stardust": 3000,
+    "candy": 3,
+    "xlCandy": 0
+  },
+  "21.5": {
+    "stardust": 3000,
+    "candy": 3,
+    "xlCandy": 0
+  },
+  "22": {
+    "stardust": 3000,
+    "candy": 3,
+    "xlCandy": 0
+  },
+  "22.5": {
+    "stardust": 3000,
+    "candy": 3,
+    "xlCandy": 0
+  },
+  "23": {
+    "stardust": 3500,
+    "candy": 3,
+    "xlCandy": 0
+  },
+  "23.5": {
+    "stardust": 3500,
+    "candy": 3,
+    "xlCandy": 0
+  },
+  "24": {
+    "stardust": 3500,
+    "candy": 3,
+    "xlCandy": 0
+  },
+  "24.5": {
+    "stardust": 3500,
+    "candy": 3,
+    "xlCandy": 0
+  },
+  "25": {
+    "stardust": 4000,
+    "candy": 3,
+    "xlCandy": 0
+  },
+  "25.5": {
+    "stardust": 4000,
+    "candy": 3,
+    "xlCandy": 0
+  },
+  "26": {
+    "stardust": 4000,
+    "candy": 4,
+    "xlCandy": 0
+  },
+  "26.5": {
+    "stardust": 4000,
+    "candy": 4,
+    "xlCandy": 0
+  },
+  "27": {
+    "stardust": 4500,
+    "candy": 4,
+    "xlCandy": 0
+  },
+  "27.5": {
+    "stardust": 4500,
+    "candy": 4,
+    "xlCandy": 0
+  },
+  "28": {
+    "stardust": 4500,
+    "candy": 4,
+    "xlCandy": 0
+  },
+  "28.5": {
+    "stardust": 4500,
+    "candy": 4,
+    "xlCandy": 0
+  },
+  "29": {
+    "stardust": 5000,
+    "candy": 4,
+    "xlCandy": 0
+  },
+  "29.5": {
+    "stardust": 5000,
+    "candy": 4,
+    "xlCandy": 0
+  },
+  "30": {
+    "stardust": 5000,
+    "candy": 4,
+    "xlCandy": 0
+  },
+  "30.5": {
+    "stardust": 5000,
+    "candy": 4,
+    "xlCandy": 0
+  },
+  "31": {
+    "stardust": 6000,
+    "candy": 6,
+    "xlCandy": 0
+  },
+  "31.5": {
+    "stardust": 6000,
+    "candy": 6,
+    "xlCandy": 0
+  },
+  "32": {
+    "stardust": 6000,
+    "candy": 6,
+    "xlCandy": 0
+  },
+  "32.5": {
+    "stardust": 6000,
+    "candy": 6,
+    "xlCandy": 0
+  },
+  "33": {
+    "stardust": 7000,
+    "candy": 8,
+    "xlCandy": 0
+  },
+  "33.5": {
+    "stardust": 7000,
+    "candy": 8,
+    "xlCandy": 0
+  },
+  "34": {
+    "stardust": 7000,
+    "candy": 8,
+    "xlCandy": 0
+  },
+  "34.5": {
+    "stardust": 7000,
+    "candy": 8,
+    "xlCandy": 0
+  },
+  "35": {
+    "stardust": 8000,
+    "candy": 10,
+    "xlCandy": 0
+  },
+  "35.5": {
+    "stardust": 8000,
+    "candy": 10,
+    "xlCandy": 0
+  },
+  "36": {
+    "stardust": 8000,
+    "candy": 10,
+    "xlCandy": 0
+  },
+  "36.5": {
+    "stardust": 8000,
+    "candy": 10,
+    "xlCandy": 0
+  },
+  "37": {
+    "stardust": 9000,
+    "candy": 12,
+    "xlCandy": 0
+  },
+  "37.5": {
+    "stardust": 9000,
+    "candy": 12,
+    "xlCandy": 0
+  },
+  "38": {
+    "stardust": 9000,
+    "candy": 12,
+    "xlCandy": 0
+  },
+  "38.5": {
+    "stardust": 9000,
+    "candy": 12,
+    "xlCandy": 0
+  },
+  "39": {
+    "stardust": 10000,
+    "candy": 15,
+    "xlCandy": 0
+  },
+  "39.5": {
+    "stardust": 10000,
+    "candy": 15,
+    "xlCandy": 0
+  },
+  "40": {
+    "stardust": 10000,
+    "candy": 0,
+    "xlCandy": 10
+  },
+  "40.5": {
+    "stardust": 10000,
+    "candy": 0,
+    "xlCandy": 10
+  },
+  "41": {
+    "stardust": 10000,
+    "candy": 0,
+    "xlCandy": 10
+  },
+  "41.5": {
+    "stardust": 10000,
+    "candy": 0,
+    "xlCandy": 10
+  },
+  "42": {
+    "stardust": 11000,
+    "candy": 0,
+    "xlCandy": 12
+  },
+  "42.5": {
+    "stardust": 11000,
+    "candy": 0,
+    "xlCandy": 12
+  },
+  "43": {
+    "stardust": 11000,
+    "candy": 0,
+    "xlCandy": 12
+  },
+  "43.5": {
+    "stardust": 11000,
+    "candy": 0,
+    "xlCandy": 12
+  },
+  "44": {
+    "stardust": 12000,
+    "candy": 0,
+    "xlCandy": 15
+  },
+  "44.5": {
+    "stardust": 12000,
+    "candy": 0,
+    "xlCandy": 15
+  },
+  "45": {
+    "stardust": 12000,
+    "candy": 0,
+    "xlCandy": 15
+  },
+  "45.5": {
+    "stardust": 12000,
+    "candy": 0,
+    "xlCandy": 15
+  },
+  "46": {
+    "stardust": 13000,
+    "candy": 0,
+    "xlCandy": 17
+  },
+  "46.5": {
+    "stardust": 13000,
+    "candy": 0,
+    "xlCandy": 17
+  },
+  "47": {
+    "stardust": 13000,
+    "candy": 0,
+    "xlCandy": 17
+  },
+  "47.5": {
+    "stardust": 13000,
+    "candy": 0,
+    "xlCandy": 17
+  },
+  "48": {
+    "stardust": 15000,
+    "candy": 0,
+    "xlCandy": 20
+  },
+  "48.5": {
+    "stardust": 15000,
+    "candy": 0,
+    "xlCandy": 20
+  },
+  "49": {
+    "stardust": 15000,
+    "candy": 0,
+    "xlCandy": 20
+  },
+  "49.5": {
+    "stardust": 15000,
+    "candy": 0,
+    "xlCandy": 20
+  }
+}
