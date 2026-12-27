@@ -39,7 +39,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json}'],
-        cleanupOutdatedCaches: true
+        cleanupOutdatedCaches: true, // 自動清走舊版快取
+        skipWaiting: true,           // 新版 ready 就即刻頂上
+        clientsClaim: true           // 即刻接管現有分頁
       }
     })
   ]
