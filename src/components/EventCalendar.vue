@@ -15,9 +15,10 @@ import {
 
 const CUSTOM_STORAGE_KEY = 'pogo-pwa-custom-events-v1'
 const REMOTE_CACHE_KEY = 'pogo-pwa-remote-events-v1'
+const TRANSLATION_CACHE_KEY = 'pogo-pwa-translation-cache-v1'
 const REMOTE_EVENTS_URL = 'https://raw.githubusercontent.com/bigfoott/ScrapedDuck/data/events.json'
 
-// 香港繁體中文常用活動名稱對照表（由長至短配對，避免誤替換）
+// 第一層：香港繁體中文常用活動名稱對照表（由長至短配對，避免誤替換）
 const EVENT_TRANSLATIONS_HK = [
   ['Community Day Classic', '經典社群日'],
   ['Community Day', '社群日'],
@@ -46,17 +47,93 @@ const EVENT_TRANSLATIONS_HK = [
   ['Pokémon GO Tour', 'Pokémon GO Tour'],
   ['Season', '季節活動'],
   ['Event', '特別活動'],
-  ['Featuring', '主角：']
+  ['Featuring', '主角：'],
+  ['Stardust', '星塵'],
+  ['Candy', '糖果'],
+  ['XP', 'XP'],
+  ['Hatch Distance', '孵蛋距離']
 ]
 
-function translateTitleToHK(rawTitle) {
-  if (!rawTitle || typeof rawTitle !== 'string') return ''
-  let text = rawTitle
+// 翻譯快取（記憶體 + localStorage）
+const translationCache = ref({})
+
+function loadTranslationCache() {
+  try {
+    const raw = localStorage.getItem(TRANSLATION_CACHE_KEY)
+    if (raw) translationCache.value = JSON.parse(raw)
+  } catch {
+    translationCache.value = {}
+  }
+}
+
+function saveTranslationCache() {
+  try {
+    localStorage.setItem(TRANSLATION_CACHE_KEY, JSON.stringify(translationCache.value))
+  } catch {
+    // 忽略儲存空間限制
+  }
+}
+
+function applyHKDictionary(rawText) {
+  if (!rawText || typeof rawText !== 'string') return ''
+  let text = rawText
   for (const [en, zh] of EVENT_TRANSLATIONS_HK) {
     const regex = new RegExp(en, 'gi')
     text = text.replace(regex, zh)
   }
   return text.trim()
+}
+
+// 判斷文字是否仲包含明顯英文單字（超過 3 個連續英文字母）
+function needsAutoTranslate(text) {
+  if (!text) return false
+  // 排除品牌固定英文詞
+  const cleaned = text
+    .replace(/Pokémon GO Fest/gi, '')
+    .replace(/Pokémon GO Tour/gi, '')
+    .replace(/Pokémon GO/gi, '')
+    .replace(/LeekDuck/gi, '')
+  return /[a-zA-Z]{4,}/.test(cleaned)
+}
+
+// 第二層：背景呼叫免費 MyMemory API 自動翻譯並快取
+async function fetchAutoTranslation(rawText) {
+  const key = rawText.trim()
+  if (!key) return ''
+  if (translationCache.value[key]) return translationCache.value[key]
+
+  const dictResult = applyHKDictionary(key)
+  if (!needsAutoTranslate(dictResult)) {
+    translationCache.value[key] = dictResult
+    saveTranslationCache()
+    return dictResult
+  }
+
+  try {
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(key)}&langpair=en|zh-TW`
+    const res = await fetch(url)
+    if (!res.ok) return dictResult
+    const json = await res.json()
+    const translated = json?.responseData?.translatedText
+    if (translated && typeof translated === 'string' && !translated.includes('MYMEMORY WARNING')) {
+      // 再跑一次香港詞彙微調
+      const polished = applyHKDictionary(translated)
+      translationCache.value[key] = polished
+      saveTranslationCache()
+      return polished
+    }
+  } catch {
+    // 離線或超額時靜默回退至香港字典
+  }
+  return dictResult
+}
+
+function getDisplayTitle(rawTitle) {
+  if (!rawTitle) return ''
+  if (translationCache.value[rawTitle.trim()]) {
+    return translationCache.value[rawTitle.trim()]
+  }
+  return applyHKDictionary(rawTitle)
 }
 
 // 預設後備範例活動（僅在未有快取且初次離線時顯示）
@@ -148,9 +225,7 @@ const timeFormatter = new Intl.DateTimeFormat('zh-HK', {
 function loadCustomEvents() {
   try {
     const raw = localStorage.getItem(CUSTOM_STORAGE_KEY)
-    if (raw) {
-      customEvents.value = JSON.parse(raw)
-    }
+    if (raw) customEvents.value = JSON.parse(raw)
   } catch {
     customEvents.value = []
   }
@@ -195,34 +270,76 @@ function saveRemoteCache(events) {
 
 function normalizeRemoteEvent(raw, idx) {
   const originalName = raw.name || raw.title || 'Pokémon GO 活動'
-  const translatedTitle = translateTitleToHK(originalName)
+  const translatedTitle = getDisplayTitle(originalName)
   const eventType = String(raw.eventType || '').toLowerCase()
   const isRaid =
     eventType.includes('raid') ||
     originalName.toLowerCase().includes('raid') ||
     originalName.toLowerCase().includes('max ')
 
-  const bonuses = []
+  const rawBonuses = []
   if (raw.heading && raw.heading !== originalName) {
-    bonuses.push(translateTitleToHK(raw.heading))
+    rawBonuses.push(raw.heading)
   }
   if (raw.extraData?.communityday?.bonuses) {
     raw.extraData.communityday.bonuses.forEach((b) => {
-      if (b?.text) bonuses.push(b.text)
+      if (b?.text) rawBonuses.push(b.text)
     })
   }
 
   return {
     id: `remote-${raw.eventID || idx}`,
     isRemote: true,
+    rawTitle: originalName,
     title: translatedTitle,
     originalTitle: translatedTitle !== originalName ? originalName : '',
     category: isRaid ? 'raid' : 'event',
     startTime: raw.start || new Date().toISOString(),
     endTime: raw.end || new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString(),
-    bonuses: bonuses.slice(0, 4),
+    rawBonuses: rawBonuses.slice(0, 4),
+    bonuses: rawBonuses.slice(0, 4).map((b) => getDisplayTitle(b)),
     searchString: isRaid ? '傳說的寶可夢&年齡0-7' : '異色,4*,3*&年齡0',
-    note: raw.link ? `詳情來源：LeekDuck` : ''
+    note: raw.link ? '詳情來源：LeekDuck' : ''
+  }
+}
+
+// 背景逐筆補齊未快取嘅自動翻譯（不阻塞畫面顯示）
+async function hydrateTranslationsInBackground() {
+  const targets = remoteEvents.value.filter(
+    (evt) => evt.endMs > nowMs.value - 24 * 60 * 60 * 1000
+  )
+  // 限制最多前 12 個近期活動呼叫免費 API，避免超過配額
+  const batch = targets.slice(0, 12)
+  let changed = false
+
+  for (const evt of batch) {
+    if (evt.rawTitle && !translationCache.value[evt.rawTitle.trim()]) {
+      const zh = await fetchAutoTranslation(evt.rawTitle)
+      if (zh && zh !== evt.title) {
+        evt.title = zh
+        evt.originalTitle = zh !== evt.rawTitle ? evt.rawTitle : ''
+        changed = true
+      }
+    }
+    if (Array.isArray(evt.rawBonuses)) {
+      const nextBonuses = []
+      let bChanged = false
+      for (const b of evt.rawBonuses) {
+        const zhB = translationCache.value[b.trim()]
+          ? translationCache.value[b.trim()]
+          : await fetchAutoTranslation(b)
+        if (zhB !== b) bChanged = true
+        nextBonuses.push(zhB || b)
+      }
+      if (bChanged) {
+        evt.bonuses = nextBonuses
+        changed = true
+      }
+    }
+  }
+
+  if (changed) {
+    saveRemoteCache(remoteEvents.value)
   }
 }
 
@@ -245,6 +362,8 @@ async function fetchRemoteEvents() {
       remoteEvents.value = valid
       saveRemoteCache(valid)
       syncStatus.value = 'ok'
+      // 畫面先即時顯示香港字典結果，背景自動補齊 API 翻譯
+      hydrateTranslationsInBackground()
     } else {
       syncStatus.value = remoteEvents.value.length ? 'cache' : 'error'
     }
@@ -283,7 +402,6 @@ const allEvents = computed(() => {
       }
     })
     .filter((evt) => {
-      // 只保留未結束，或者剛結束 1 天內嘅活動，避免清單太長
       if (evt.isCustom) return true
       return evt.endMs > nowMs.value - 24 * 60 * 60 * 1000
     })
@@ -357,6 +475,7 @@ function deleteCustomEvent(id) {
 }
 
 onMounted(() => {
+  loadTranslationCache()
   loadCustomEvents()
   loadRemoteCache()
   fetchRemoteEvents()
@@ -390,7 +509,7 @@ onBeforeUnmount(() => {
           type="button"
           :disabled="isSyncing"
           @click="fetchRemoteEvents"
-          class="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 transition active:scale-95 hover:bg-slate-700 disabled:opacity-60"
+          class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 transition active:scale-95 hover:bg-slate-700 disabled:opacity-60"
         >
           <RefreshCw :class="isSyncing ? 'animate-spin' : ''" class="h-3.5 w-3.5" />
           <span>更新</span>
@@ -399,7 +518,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           @click="showAddForm = !showAddForm"
-          class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 transition active:scale-95 hover:bg-emerald-500/25"
+          class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 transition active:scale-95 hover:bg-emerald-500/25"
         >
           <X v-if="showAddForm" class="h-3.5 w-3.5" />
           <Plus v-else class="h-3.5 w-3.5" />
@@ -501,8 +620,8 @@ onBeforeUnmount(() => {
         :key="evt.id"
         class="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 shadow-sm"
       >
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-start gap-2">
+        <div class="flex items-start justify-between gap-2.5">
+          <div class="flex min-w-0 items-start gap-2">
             <div
               :class="evt.category === 'raid'
                 ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
@@ -512,9 +631,9 @@ onBeforeUnmount(() => {
               <Swords v-if="evt.category === 'raid'" class="h-3.5 w-3.5" />
               <Calendar v-else class="h-3.5 w-3.5" />
             </div>
-            <div>
-              <h3 class="text-sm font-bold text-white">{{ evt.title }}</h3>
-              <p v-if="evt.originalTitle" class="text-[10px] text-slate-500">
+            <div class="min-w-0">
+              <h3 class="text-sm font-bold leading-snug text-white break-words">{{ evt.title }}</h3>
+              <p v-if="evt.originalTitle" class="truncate text-[10px] text-slate-500">
                 {{ evt.originalTitle }}
               </p>
               <p class="mt-0.5 text-[11px] text-slate-400">
@@ -523,23 +642,23 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5">
+          <div class="flex shrink-0 items-center gap-1.5">
             <span
               v-if="evt.status === 'live'"
-              class="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
+              class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300"
             >
-              <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              <span class="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" />
               剩 {{ formatCountdown(evt.endMs) }}
             </span>
             <span
               v-else-if="evt.status === 'upcoming'"
-              class="inline-flex items-center rounded-full border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-300"
+              class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-sky-500/35 bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold text-sky-300"
             >
               {{ formatCountdown(evt.startMs) }} 後
             </span>
             <span
               v-else
-              class="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-400"
+              class="shrink-0 whitespace-nowrap rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-[10px] font-medium text-slate-400"
             >
               已結束
             </span>
@@ -548,7 +667,7 @@ onBeforeUnmount(() => {
               v-if="evt.isCustom"
               type="button"
               @click="deleteCustomEvent(evt.id)"
-              class="rounded-lg p-1 text-slate-500 transition hover:bg-rose-500/15 hover:text-rose-400"
+              class="shrink-0 rounded-lg p-1 text-slate-500 transition hover:bg-rose-500/15 hover:text-rose-400"
               title="刪除此活動"
             >
               <Trash2 class="h-3.5 w-3.5" />
@@ -562,7 +681,7 @@ onBeforeUnmount(() => {
             :key="b"
             class="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-950/60 px-2 py-0.5 text-[10px] text-slate-300"
           >
-            <Sparkles class="h-2.5 w-2.5 text-amber-400" />
+            <Sparkles class="h-2.5 w-2.5 shrink-0 text-amber-400" />
             {{ b }}
           </span>
         </div>
@@ -583,7 +702,7 @@ onBeforeUnmount(() => {
             :class="copiedId === evt.id
               ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300'
               : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'"
-            class="inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-bold transition active:scale-95"
+            class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[10px] font-bold transition active:scale-95"
           >
             <Check v-if="copiedId === evt.id" class="h-3 w-3" />
             <Copy v-else class="h-3 w-3" />
@@ -611,7 +730,7 @@ onBeforeUnmount(() => {
                 :class="copiedId === item.id
                   ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300'
                   : 'border-sky-500/35 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'"
-                class="inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold transition active:scale-95"
+                class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-0.5 text-[10px] font-bold transition active:scale-95"
               >
                 <Check v-if="copiedId === item.id" class="h-3 w-3" />
                 <Copy v-else class="h-3 w-3" />
