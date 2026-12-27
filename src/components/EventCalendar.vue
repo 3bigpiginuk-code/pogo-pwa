@@ -9,42 +9,77 @@ import {
   Sparkles,
   Plus,
   Trash2,
-  X
+  X,
+  RefreshCw
 } from 'lucide-vue-next'
 
-const STORAGE_KEY = 'pogo-pwa-custom-events-v1'
+const CUSTOM_STORAGE_KEY = 'pogo-pwa-custom-events-v1'
+const REMOTE_CACHE_KEY = 'pogo-pwa-remote-events-v1'
+const REMOTE_EVENTS_URL = 'https://raw.githubusercontent.com/bigfoott/ScrapedDuck/data/events.json'
 
-// 預設範例活動與團戰輪替（玩家可自行新增，或後續串接 API 覆蓋）
-const DEFAULT_EVENTS = [
+// 香港繁體中文常用活動名稱對照表（由長至短配對，避免誤替換）
+const EVENT_TRANSLATIONS_HK = [
+  ['Community Day Classic', '經典社群日'],
+  ['Community Day', '社群日'],
+  ['Spotlight Hour', '聚焦時刻'],
+  ['Raid Hour', '團體戰約會'],
+  ['Raid Day', '團體戰日'],
+  ['Raid Battles', '團體戰輪替'],
+  ['Five-Star Raids', '5 星團體戰'],
+  ['5-Star Raids', '5 星團體戰'],
+  ['Mega Raids', '超級團體戰'],
+  ['Shadow Raids', '暗影團體戰'],
+  ['Primal Raids', '原始團體戰'],
+  ['Max Battles', '極巨對戰'],
+  ['Max Monday', '極巨星期一'],
+  ['Research Day', '田野調查日'],
+  ['Hatch Day', '孵蛋日'],
+  ['GO Battle League', 'GO 對戰聯盟'],
+  ['GO Battle Weekend', 'GO 對戰週末'],
+  ['GO Battle Day', 'GO 對戰日'],
+  ['Special Research', '特殊調查'],
+  ['Timed Research', '限時調查'],
+  ['Collection Challenge', '收藏家挑戰'],
+  ['PokéStop Showcases', '補給站選秀會'],
+  ['Team GO Rocket', 'GO 火箭隊'],
+  ['Pokémon GO Fest', 'Pokémon GO Fest'],
+  ['Pokémon GO Tour', 'Pokémon GO Tour'],
+  ['Season', '季節活動'],
+  ['Event', '特別活動'],
+  ['Featuring', '主角：']
+]
+
+function translateTitleToHK(rawTitle) {
+  if (!rawTitle || typeof rawTitle !== 'string') return ''
+  let text = rawTitle
+  for (const [en, zh] of EVENT_TRANSLATIONS_HK) {
+    const regex = new RegExp(en, 'gi')
+    text = text.replace(regex, zh)
+  }
+  return text.trim()
+}
+
+// 預設後備範例活動（僅在未有快取且初次離線時顯示）
+const FALLBACK_EVENTS = [
   {
     id: 'evt-comm-day',
-    title: '社群日（範例活動）',
+    title: '社群日（離線範例）',
     category: 'event',
     startTime: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
     endTime: new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString(),
     bonuses: ['捕捉星塵 3 倍', '糖果加倍', '進化取得限定招式'],
     searchString: '異色,4*,3*&年齡0',
-    note: '活動結束後 5 小時內進化可取得社群日招式。'
+    note: '目前未能連線至活動 JSON，連線後可按右上角「更新」同步最新活動。'
   },
   {
     id: 'evt-raid-5star',
-    title: '傳說團戰輪替（範例）',
+    title: '5 星團體戰（離線範例）',
     category: 'raid',
     startTime: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
     endTime: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
     bonuses: ['5 星團戰頭目', '有機會遇見異色', '週三 18:00 團體戰約會'],
     searchString: '傳說的寶可夢&年齡0-7',
     note: '可搭配「屬性相剋」分頁查詢雙剋打手。'
-  },
-  {
-    id: 'evt-spotlight',
-    title: '聚焦時刻（範例）',
-    category: 'event',
-    startTime: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-    endTime: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000).toISOString(),
-    bonuses: ['指定寶可夢大量出現', '傳送糖果 2 倍'],
-    searchString: '0*,1*,2*&!異色&!傳說的寶可夢&!亮晶晶&!4*',
-    note: '適合在聚焦時刻一次清理背包換取雙倍糖果。'
   }
 ]
 
@@ -83,6 +118,10 @@ const activeFilter = ref('all') // 'all' | 'live' | 'upcoming' | 'raid'
 const copiedId = ref(null)
 const showAddForm = ref(false)
 const customEvents = ref([])
+const remoteEvents = ref([])
+const isSyncing = ref(false)
+const syncStatus = ref('idle') // 'idle' | 'ok' | 'cache' | 'error'
+const lastSyncedAt = ref('')
 
 // 新增活動表單
 const newEvent = ref({
@@ -97,7 +136,7 @@ const newEvent = ref({
 // 自動偵測手機本地時區
 const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
-const timeFormatter = new Intl.DateTimeFormat('zh-Hant', {
+const timeFormatter = new Intl.DateTimeFormat('zh-HK', {
   month: '2-digit',
   day: '2-digit',
   weekday: 'short',
@@ -108,7 +147,7 @@ const timeFormatter = new Intl.DateTimeFormat('zh-Hant', {
 
 function loadCustomEvents() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(CUSTOM_STORAGE_KEY)
     if (raw) {
       customEvents.value = JSON.parse(raw)
     }
@@ -119,33 +158,140 @@ function loadCustomEvents() {
 
 function saveCustomEvents() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(customEvents.value))
+    localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(customEvents.value))
   } catch {
     // 忽略儲存限制錯誤
   }
 }
 
+function loadRemoteCache() {
+  try {
+    const raw = localStorage.getItem(REMOTE_CACHE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed.events) && parsed.events.length > 0) {
+        remoteEvents.value = parsed.events
+        lastSyncedAt.value = parsed.updatedAt || ''
+        syncStatus.value = 'cache'
+      }
+    }
+  } catch {
+    // 忽略讀取錯誤
+  }
+}
+
+function saveRemoteCache(events) {
+  try {
+    const updatedAt = new Date().toISOString()
+    localStorage.setItem(
+      REMOTE_CACHE_KEY,
+      JSON.stringify({ updatedAt, events })
+    )
+    lastSyncedAt.value = updatedAt
+  } catch {
+    // 忽略寫入錯誤
+  }
+}
+
+function normalizeRemoteEvent(raw, idx) {
+  const originalName = raw.name || raw.title || 'Pokémon GO 活動'
+  const translatedTitle = translateTitleToHK(originalName)
+  const eventType = String(raw.eventType || '').toLowerCase()
+  const isRaid =
+    eventType.includes('raid') ||
+    originalName.toLowerCase().includes('raid') ||
+    originalName.toLowerCase().includes('max ')
+
+  const bonuses = []
+  if (raw.heading && raw.heading !== originalName) {
+    bonuses.push(translateTitleToHK(raw.heading))
+  }
+  if (raw.extraData?.communityday?.bonuses) {
+    raw.extraData.communityday.bonuses.forEach((b) => {
+      if (b?.text) bonuses.push(b.text)
+    })
+  }
+
+  return {
+    id: `remote-${raw.eventID || idx}`,
+    isRemote: true,
+    title: translatedTitle,
+    originalTitle: translatedTitle !== originalName ? originalName : '',
+    category: isRaid ? 'raid' : 'event',
+    startTime: raw.start || new Date().toISOString(),
+    endTime: raw.end || new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString(),
+    bonuses: bonuses.slice(0, 4),
+    searchString: isRaid ? '傳說的寶可夢&年齡0-7' : '異色,4*,3*&年齡0',
+    note: raw.link ? `詳情來源：LeekDuck` : ''
+  }
+}
+
+async function fetchRemoteEvents() {
+  if (isSyncing.value) return
+  isSyncing.value = true
+  try {
+    const res = await fetch(`${REMOTE_EVENTS_URL}?t=${Date.now()}`, {
+      cache: 'no-store'
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = await res.json()
+    if (!Array.isArray(data)) throw new Error('Invalid JSON')
+
+    const valid = data
+      .filter((item) => item.start && item.end)
+      .map((item, idx) => normalizeRemoteEvent(item, idx))
+
+    if (valid.length > 0) {
+      remoteEvents.value = valid
+      saveRemoteCache(valid)
+      syncStatus.value = 'ok'
+    } else {
+      syncStatus.value = remoteEvents.value.length ? 'cache' : 'error'
+    }
+  } catch {
+    syncStatus.value = remoteEvents.value.length ? 'cache' : 'error'
+  } finally {
+    isSyncing.value = false
+  }
+}
+
+const syncLabel = computed(() => {
+  if (isSyncing.value) return '同步中…'
+  if (syncStatus.value === 'ok') return '已同步最新活動'
+  if (syncStatus.value === 'cache') return '離線快取'
+  if (syncStatus.value === 'error') return '連線失敗（顯示範例）'
+  return '準備同步'
+})
+
 const allEvents = computed(() => {
-  return [...customEvents.value, ...DEFAULT_EVENTS].map((evt) => {
-    const startMs = new Date(evt.startTime).getTime()
-    const endMs = new Date(evt.endTime).getTime()
-    let status = 'upcoming'
-    if (nowMs.value >= startMs && nowMs.value < endMs) {
-      status = 'live'
-    } else if (nowMs.value >= endMs) {
-      status = 'ended'
-    }
-    return {
-      ...evt,
-      startMs,
-      endMs,
-      status
-    }
-  }).sort((a, b) => {
-    const order = { live: 0, upcoming: 1, ended: 2 }
-    if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status]
-    return a.startMs - b.startMs
-  })
+  const sourceEvents = remoteEvents.value.length > 0 ? remoteEvents.value : FALLBACK_EVENTS
+  return [...customEvents.value, ...sourceEvents]
+    .map((evt) => {
+      const startMs = new Date(evt.startTime).getTime()
+      const endMs = new Date(evt.endTime).getTime()
+      let status = 'upcoming'
+      if (nowMs.value >= startMs && nowMs.value < endMs) {
+        status = 'live'
+      } else if (nowMs.value >= endMs) {
+        status = 'ended'
+      }
+      return {
+        ...evt,
+        startMs,
+        endMs,
+        status
+      }
+    })
+    .filter((evt) => {
+      // 只保留未結束，或者剛結束 1 天內嘅活動，避免清單太長
+      if (evt.isCustom) return true
+      return evt.endMs > nowMs.value - 24 * 60 * 60 * 1000
+    })
+    .sort((a, b) => {
+      const order = { live: 0, upcoming: 1, ended: 2 }
+      if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status]
+      return a.startMs - b.startMs
+    })
 })
 
 const filteredEvents = computed(() => {
@@ -212,6 +358,8 @@ function deleteCustomEvent(id) {
 
 onMounted(() => {
   loadCustomEvents()
+  loadRemoteCache()
+  fetchRemoteEvents()
   timerId = setInterval(() => {
     nowMs.value = Date.now()
   }, 1000)
@@ -224,21 +372,40 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="mx-auto max-w-2xl space-y-4 px-3 pb-24 pt-2">
-    <!-- 時區提示與新增按鈕 -->
-    <div class="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5">
-      <div class="flex items-center gap-2 text-xs text-slate-300">
-        <Clock class="h-4 w-4 text-emerald-400" />
-        <span>已自動轉換為本地時區：<strong class="text-white">{{ localTimeZone }}</strong></span>
+    <!-- 時區、同步狀態與操作按鈕 -->
+    <div class="flex flex-col gap-2 rounded-2xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="space-y-0.5 text-xs text-slate-300">
+        <div class="flex items-center gap-2">
+          <Clock class="h-4 w-4 shrink-0 text-emerald-400" />
+          <span>本地時區：<strong class="text-white">{{ localTimeZone }}</strong></span>
+        </div>
+        <p class="pl-6 text-[10px] text-slate-400">
+          {{ syncLabel }}
+          <span v-if="lastSyncedAt"> · 上次：{{ timeFormatter.format(new Date(lastSyncedAt).getTime()) }}</span>
+        </p>
       </div>
-      <button
-        type="button"
-        @click="showAddForm = !showAddForm"
-        class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 transition active:scale-95 hover:bg-emerald-500/25"
-      >
-        <X v-if="showAddForm" class="h-3.5 w-3.5" />
-        <Plus v-else class="h-3.5 w-3.5" />
-        <span>{{ showAddForm ? '取消' : '新增活動' }}</span>
-      </button>
+
+      <div class="flex items-center gap-1.5 self-end sm:self-auto">
+        <button
+          type="button"
+          :disabled="isSyncing"
+          @click="fetchRemoteEvents"
+          class="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 transition active:scale-95 hover:bg-slate-700 disabled:opacity-60"
+        >
+          <RefreshCw :class="isSyncing ? 'animate-spin' : ''" class="h-3.5 w-3.5" />
+          <span>更新</span>
+        </button>
+
+        <button
+          type="button"
+          @click="showAddForm = !showAddForm"
+          class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 transition active:scale-95 hover:bg-emerald-500/25"
+        >
+          <X v-if="showAddForm" class="h-3.5 w-3.5" />
+          <Plus v-else class="h-3.5 w-3.5" />
+          <span>{{ showAddForm ? '取消' : '新增活動' }}</span>
+        </button>
+      </div>
     </div>
 
     <!-- 新增自訂活動表單 -->
@@ -347,6 +514,9 @@ onBeforeUnmount(() => {
             </div>
             <div>
               <h3 class="text-sm font-bold text-white">{{ evt.title }}</h3>
+              <p v-if="evt.originalTitle" class="text-[10px] text-slate-500">
+                {{ evt.originalTitle }}
+              </p>
               <p class="mt-0.5 text-[11px] text-slate-400">
                 {{ formatDateRange(evt.startMs, evt.endMs) }}
               </p>
